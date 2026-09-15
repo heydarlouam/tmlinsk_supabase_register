@@ -46,7 +46,7 @@ INSERT INTO public.categories_link (id, type, name_fa, icon_url) VALUES
   ('a1cce842-fe86-4a4f-bd48-34d04567ffd7', 'social', 'پینترست', 'https://NEW_PROJECT_REF.supabase.co/storage/v1/object/public/images/piterest.png'),
   ('a5b1572c-5de3-4885-9be0-b71a49c334c2', 'messenger', 'روبیکا', 'https://NEW_PROJECT_REF.supabase.co/storage/v1/object/public/images/Group%2039.png'),
   ('ad222f12-ca75-4952-ab6c-78bf028817d0', 'messenger', 'تلگرام', 'https://NEW_PROJECT_REF.supabase.co/storage/v1/object/public/images/Group%2038.png'),
-  ('b0519589-b2f0-46b0-9faf-ba1e47dda300', 'custom', 'فروشگاه اپلیکیشن مایکت', 'https://tmlinks.hot.ir-central1.arvanstorage.ir/icon_links%2Fmyket.png?versionId='),
+  ('b0519589-b2f0-46b0-9faf-ba1e47dda300', 'custom', 'فروشگاه اپلیکیشن مایکت', 'https://NEW_PROJECT_REF.supabase.co/storage/v1/object/public/images/icon_links_myket.png'),
   ('b32ed86f-3473-44cc-8b8f-e031c5bb33b0', 'card', 'بانک تجارت', 'https://NEW_PROJECT_REF.supabase.co/storage/v1/object/public/images/tejarat-300-wc.png'),
   ('c16f258c-9c48-40d8-be05-002078792c7f', 'card', 'بانک پاسارگاد', 'https://NEW_PROJECT_REF.supabase.co/storage/v1/object/public/images/bpi-300-wc.png'),
   ('c844179b-dacf-42f4-96f1-584df89ce86c', 'social', 'تردز', 'https://NEW_PROJECT_REF.supabase.co/storage/v1/object/public/images/Group%209.png'),
