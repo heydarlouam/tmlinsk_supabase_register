@@ -15,6 +15,19 @@ on:
         description: 'Database Password'
         required: true
         type: string
+      db_host:
+        description: 'Database Host (از Connect → Transaction pooler)'
+        required: true
+        type: string
+      db_port:
+        description: 'Database Port (پیش‌فرض: 6543)'
+        required: false
+        type: string
+        default: '6543'
+      db_user:
+        description: 'Database User (از Connect → Transaction pooler)'
+        required: true
+        type: string
 
 jobs:
   migrate:
@@ -59,18 +72,18 @@ jobs:
           sudo apt-get install -y -qq postgresql-client
           
           PGPASSWORD="${{ inputs.db_password }}" psql \
-            -h "aws-0-ap-southeast-1.pooler.supabase.com" \
-            -p 6543 \
-            -U "postgres.${{ inputs.project_ref }}" \
+            -h "${{ inputs.db_host }}" \
+            -p "${{ inputs.db_port }}" \
+            -U "${{ inputs.db_user }}" \
             -d postgres \
             -c "UPDATE public.categories_link SET icon_url = REPLACE(icon_url, 'NEW_PROJECT_REF', '${{ inputs.project_ref }}') WHERE icon_url LIKE '%NEW_PROJECT_REF%';"
           
           echo "📊 Checking remaining..."
           
           PGPASSWORD="${{ inputs.db_password }}" psql \
-            -h "aws-0-ap-southeast-1.pooler.supabase.com" \
-            -p 6543 \
-            -U "postgres.${{ inputs.project_ref }}" \
+            -h "${{ inputs.db_host }}" \
+            -p "${{ inputs.db_port }}" \
+            -U "${{ inputs.db_user }}" \
             -d postgres \
             -c "SELECT COUNT(*) as remaining FROM public.categories_link WHERE icon_url LIKE '%NEW_PROJECT_REF%';"
           
