@@ -39,7 +39,6 @@ jobs:
       - name: Create new Supabase project
         id: create_project
         run: |
-          # استفاده از پسورد ورودی یا ساخت پسورد تصادفی
           DB_PASS="${{ inputs.db_password }}"
           if [ -z "$DB_PASS" ]; then
             DB_PASS=$(openssl rand -base64 32 | tr -d "=+/" | cut -c1-25)
@@ -134,21 +133,39 @@ jobs:
           NEW_SERVICE_ROLE_KEY: ${{ steps.get_keys.outputs.service_role_key }}
 
       # ============================================
-      # ۶. درج داده‌های categories_link با URL جدید
+      # ۶. Deploy Edge Functions
+      # ============================================
+      - name: Deploy Edge Functions
+        run: |
+          echo "🚀 Deploying Edge Functions..."
+          
+          for func in create-appointment get-profile Upload_Api visit-profile-link; do
+            echo ""
+            echo "📦 Deploying: $func"
+            supabase functions deploy $func \
+              --project-ref ${{ steps.create_project.outputs.new_project_ref }} \
+              --no-verify-jwt
+          done
+          
+          echo ""
+          echo "✅ All Edge Functions deployed!"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
+          SUPABASE_DB_PASSWORD: ${{ steps.create_project.outputs.db_password }}
+
+      # ============================================
+      # ۷. درج داده‌های categories_link با URL جدید
       # ============================================
       - name: Seed categories_link
         run: |
-          # جایگزینی placeholder با REF پروژه جدید
           sed -i "s/NEW_PROJECT_REF/${{ steps.create_project.outputs.new_project_ref }}/g" supabase/migrations/0001_seed_categories.sql
-          
-          # اجرای فایل seed
           supabase db execute --file supabase/migrations/0001_seed_categories.sql
         env:
           SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
           SUPABASE_DB_PASSWORD: ${{ steps.create_project.outputs.db_password }}
 
       # ============================================
-      # ۷. گزارش نهایی
+      # ۸. گزارش نهایی
       # ============================================
       - name: Summary
         run: |
@@ -169,9 +186,9 @@ jobs:
           echo "- ✅ اعمال schema (۱۳ جدول + ۱۲ فانکشن + ۵۶ پالیسی)" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ ساخت bucket \`images\` + ۴ پالیسی Storage" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ آپلود ۶۴ فایل استوریج" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Deploy ۴ Edge Function" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ درج ۶۴ رکورد \`categories_link\` با URL جدید" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### ⚠️ نکته مهم" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**این اطلاعات رو یه جای امن ذخیره کن!**" >> $GITHUB_STEP_SUMMARY
-          echo "پسورد دیتابیس و Service Role Key فقط یه بار نشون داده میشن." >> $GITHUB_STEP_SUMMARY
