@@ -20,13 +20,21 @@ FAILED=0
 
 for file in "$SOURCE_DIR"/*; do
   filename=$(basename "$file")
-  ENCODED=$(printf '%s' "$filename" | jq -sRr @uri)
+  ENCODED=$(printf '%s' "$filename" | sed 's/ /%20/g')
+  
+  case "$filename" in
+    *.png) CONTENT_TYPE="image/png" ;;
+    *.jpg|*.jpeg) CONTENT_TYPE="image/jpeg" ;;
+    *.svg) CONTENT_TYPE="image/svg+xml" ;;
+    *.webp) CONTENT_TYPE="image/webp" ;;
+    *) CONTENT_TYPE="application/octet-stream" ;;
+  esac
   
   HTTP_CODE=$(curl -s -X POST -w "%{http_code}" \
     "https://${NEW_PROJECT_REF}.supabase.co/storage/v1/object/${NEW_BUCKET}/${ENCODED}" \
     -H "apikey: ${NEW_SERVICE_ROLE_KEY}" \
     -H "Authorization: Bearer ${NEW_SERVICE_ROLE_KEY}" \
-    -H "Content-Type: application/octet-stream" \
+    -H "Content-Type: ${CONTENT_TYPE}" \
     -H "x-upsert: true" \
     --data-binary "@${file}" \
     -o /dev/null)
