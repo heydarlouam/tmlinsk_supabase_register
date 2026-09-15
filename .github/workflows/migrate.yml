@@ -3,21 +3,17 @@ name: Migrate Supabase Project
 on:
   workflow_dispatch:
     inputs:
-      project_name:
-        description: 'نام پروژه جدید'
+      project_ref:
+        description: 'Project Ref (از داشبورد Supabase)'
         required: true
         type: string
       access_token:
         description: 'Supabase Access Token'
         required: true
         type: string
-      org_id:
-        description: 'Organization ID'
-        required: true
-        type: string
       db_password:
-        description: 'Database Password (اختیاری)'
-        required: false
+        description: 'Database Password'
+        required: true
         type: string
 
 jobs:
@@ -34,82 +30,28 @@ jobs:
           version: latest
 
       # ============================================
-      # ۱. ساخت پروژه جدید
-      # ============================================
-      - name: Create new Supabase project
-        id: create_project
-        run: |
-          DB_PASS="${{ inputs.db_password }}"
-          if [ -z "$DB_PASS" ]; then
-            DB_PASS=$(openssl rand -base64 32 | tr -d "=+/" | cut -c1-25)
-          fi
-          
-          RESPONSE=$(curl -s -X POST https://api.supabase.com/v1/projects \
-            -H "Authorization: Bearer ${{ inputs.access_token }}" \
-            -H "Content-Type: application/json" \
-            -d "{
-              \"organization_id\": \"${{ inputs.org_id }}\",
-              \"name\": \"${{ inputs.project_name }}\",
-              \"region\": \"ap-southeast-1\",
-              \"db_pass\": \"${DB_PASS}\"
-            }")
-          
-          NEW_REF=$(echo "$RESPONSE" | jq -r '.id')
-          
-          if [ "$NEW_REF" = "null" ] || [ -z "$NEW_REF" ]; then
-            echo "❌ Failed to create project"
-            echo "Response: $RESPONSE"
-            exit 1
-          fi
-          
-          echo "::add-mask::${DB_PASS}"
-          echo "new_project_ref=${NEW_REF}" >> $GITHUB_OUTPUT
-          echo "db_password=${DB_PASS}" >> $GITHUB_OUTPUT
-          
-          echo "✅ Project created: ${NEW_REF}"
-
-      # ============================================
-      # ۲. انتظار برای آماده شدن
-      # ============================================
-      - name: Wait for project to be ready
-        run: |
-          NEW_REF="${{ steps.create_project.outputs.new_project_ref }}"
-          
-          for i in {1..40}; do
-            STATUS=$(curl -s "https://api.supabase.com/v1/projects/${NEW_REF}" \
-              -H "Authorization: Bearer ${{ inputs.access_token }}" \
-              | jq -r '.status')
-            
-            echo "Attempt $i: Status = $STATUS"
-            
-            if [ "$STATUS" = "ACTIVE_HEALTHY" ]; then
-              echo "✅ Project is ready!"
-              exit 0
-            fi
-            
-            sleep 15
-          done
-          
-          exit 1
-
-      # ============================================
-      # ۳. لینک + Migration
+      # ۱. لینک + Migration
       # ============================================
       - name: Link and migrate
         run: |
-          supabase link --project-ref ${{ steps.create_project.outputs.new_project_ref }}
+          echo "🔗 Linking to project: ${{ inputs.project_ref }}"
+          supabase link --project-ref ${{ inputs.project_ref }}
+          
+          echo "📦 Applying migrations..."
           supabase db push
+          
+          echo "✅ Migrations applied!"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
-          SUPABASE_DB_PASSWORD: ${{ steps.create_project.outputs.db_password }}
+          SUPABASE_DB_PASSWORD: ${{ inputs.db_password }}
 
       # ============================================
-      # ۴. گرفتن Service Role Key
+      # ۲. گرفتن Service Role Key
       # ============================================
-      - name: Get new project API keys
+      - name: Get project API keys
         id: get_keys
         run: |
-          KEYS=$(curl -s "https://api.supabase.com/v1/projects/${{ steps.create_project.outputs.new_project_ref }}/api-keys" \
+          KEYS=$(curl -s "https://api.supabase.com/v1/projects/${{ inputs.project_ref }}/api-keys" \
             -H "Authorization: Bearer ${{ inputs.access_token }}")
           
           SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.name=="service_role") | .api_key')
@@ -122,18 +64,20 @@ jobs:
           
           echo "::add-mask::${SERVICE_KEY}"
           echo "service_role_key=${SERVICE_KEY}" >> $GITHUB_OUTPUT
+          
+          echo "✅ Service Role Key obtained"
 
       # ============================================
-      # ۵. آپلود فایل‌های استوریج
+      # ۳. آپلود فایل‌های استوریج
       # ============================================
       - name: Migrate storage
         run: bash scripts/migrate-storage.sh
         env:
-          NEW_PROJECT_REF: ${{ steps.create_project.outputs.new_project_ref }}
+          NEW_PROJECT_REF: ${{ inputs.project_ref }}
           NEW_SERVICE_ROLE_KEY: ${{ steps.get_keys.outputs.service_role_key }}
 
       # ============================================
-      # ۶. Deploy Edge Functions
+      # ۴. Deploy Edge Functions
       # ============================================
       - name: Deploy Edge Functions
         run: |
@@ -143,7 +87,7 @@ jobs:
             echo ""
             echo "📦 Deploying: $func"
             supabase functions deploy $func \
-              --project-ref ${{ steps.create_project.outputs.new_project_ref }} \
+              --project-ref ${{ inputs.project_ref }} \
               --no-verify-jwt
           done
           
@@ -151,44 +95,32 @@ jobs:
           echo "✅ All Edge Functions deployed!"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
-          SUPABASE_DB_PASSWORD: ${{ steps.create_project.outputs.db_password }}
+          SUPABASE_DB_PASSWORD: ${{ inputs.db_password }}
 
       # ============================================
-      # ۷. درج داده‌های categories_link با URL جدید
-      # ============================================
-      - name: Seed categories_link
-        run: |
-          sed -i "s/NEW_PROJECT_REF/${{ steps.create_project.outputs.new_project_ref }}/g" supabase/migrations/0001_seed_categories.sql
-          supabase db execute --file supabase/migrations/0001_seed_categories.sql
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
-          SUPABASE_DB_PASSWORD: ${{ steps.create_project.outputs.db_password }}
-
-      # ============================================
-      # ۸. گزارش نهایی
+      # ۵. گزارش نهایی
       # ============================================
       - name: Summary
         run: |
           echo "## ✅ Migration Complete!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📋 اطلاعات پروژه جدید" >> $GITHUB_STEP_SUMMARY
+          echo "### 📋 اطلاعات پروژه" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| مورد | مقدار |" >> $GITHUB_STEP_SUMMARY
           echo "|------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Project Ref** | \`${{ steps.create_project.outputs.new_project_ref }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Project URL** | \`https://${{ steps.create_project.outputs.new_project_ref }}.supabase.co\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **DB Password** | \`${{ steps.create_project.outputs.db_password }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Project Ref** | \`${{ inputs.project_ref }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Project URL** | \`https://${{ inputs.project_ref }}.supabase.co\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Service Role Key** | \`${{ steps.get_keys.outputs.service_role_key }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### ✅ کارهای انجام‌شده" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ ساخت پروژه جدید سوپابیس" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ اتصال به پروژه" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ اعمال schema (۱۳ جدول + ۱۲ فانکشن + ۵۶ پالیسی)" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ ساخت bucket \`images\` + ۴ پالیسی Storage" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ آپلود ۶۴ فایل استوریج" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Deploy ۴ Edge Function" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ درج ۶۴ رکورد \`categories_link\` با URL جدید" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ درج ۶۴ رکورد \`categories_link\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### ⚠️ نکته مهم" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**این اطلاعات رو یه جای امن ذخیره کن!**" >> $GITHUB_STEP_SUMMARY
+          echo "**Service Role Key رو یه جای امن ذخیره کن!**" >> $GITHUB_STEP_SUMMARY
