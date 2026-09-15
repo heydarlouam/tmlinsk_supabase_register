@@ -24,9 +24,10 @@ for file in "$SOURCE_DIR"/*; do
   
   HTTP_CODE=$(curl -s -X POST -w "%{http_code}" \
     "https://${NEW_PROJECT_REF}.supabase.co/storage/v1/object/${NEW_BUCKET}/${ENCODED}" \
-    -H "Authorization: Bearer ${NEW_SERVICE_ROLE_KEY}" \
     -H "apikey: ${NEW_SERVICE_ROLE_KEY}" \
+    -H "Authorization: Bearer ${NEW_SERVICE_ROLE_KEY}" \
     -H "Content-Type: application/octet-stream" \
+    -H "x-upsert: true" \
     --data-binary "@${file}" \
     -o /dev/null)
   

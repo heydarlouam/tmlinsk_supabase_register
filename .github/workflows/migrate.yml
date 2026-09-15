@@ -46,26 +46,43 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ inputs.db_password }}
 
       # ============================================
-      # ۲. گرفتن Service Role Key
+      # ۲. گرفتن Secret Key (پشتیبانی از هر دو نوع)
       # ============================================
       - name: Get project API keys
         id: get_keys
         run: |
+          echo "🔑 Getting API keys..."
+          
           KEYS=$(curl -s "https://api.supabase.com/v1/projects/${{ inputs.project_ref }}/api-keys" \
             -H "Authorization: Bearer ${{ inputs.access_token }}")
           
-          SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.name=="service_role") | .api_key')
+          echo "Keys response: $KEYS"
           
-          if [ "$SERVICE_KEY" = "null" ] || [ -z "$SERVICE_KEY" ]; then
-            echo "❌ Failed to get service role key"
+          # اول service_role قدیمی رو امتحان کن
+          SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.name=="service_role") | .api_key // empty')
+          
+          # اگه نبود، secret key جدید رو امتحان کن
+          if [ -z "$SERVICE_KEY" ] || [ "$SERVICE_KEY" = "null" ]; then
+            echo "⚠️ service_role not found, trying secret key..."
+            SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.type=="secret") | .api_key // empty')
+          fi
+          
+          # اگه بازم نبود، secret key رو از اسمش بگیر
+          if [ -z "$SERVICE_KEY" ] || [ "$SERVICE_KEY" = "null" ]; then
+            echo "⚠️ secret key not found by type, trying by name..."
+            SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.name | test("secret"; "i")) | .api_key // empty')
+          fi
+          
+          # اگه هنوز نبود، خطا بده
+          if [ -z "$SERVICE_KEY" ] || [ "$SERVICE_KEY" = "null" ]; then
+            echo "❌ Failed to get any secret key"
             echo "Keys response: $KEYS"
             exit 1
           fi
           
+          echo "✅ Secret Key obtained (length: ${#SERVICE_KEY})"
           echo "::add-mask::${SERVICE_KEY}"
           echo "service_role_key=${SERVICE_KEY}" >> $GITHUB_OUTPUT
-          
-          echo "✅ Service Role Key obtained"
 
       # ============================================
       # ۳. آپلود فایل‌های استوریج
@@ -110,7 +127,6 @@ jobs:
           echo "|------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| **Project Ref** | \`${{ inputs.project_ref }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Project URL** | \`https://${{ inputs.project_ref }}.supabase.co\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Service Role Key** | \`${{ steps.get_keys.outputs.service_role_key }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### ✅ کارهای انجام‌شده" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -120,7 +136,3 @@ jobs:
           echo "- ✅ آپلود ۶۴ فایل استوریج" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Deploy ۴ Edge Function" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ درج ۶۴ رکورد \`categories_link\`" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### ⚠️ نکته مهم" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Service Role Key رو یه جای امن ذخیره کن!**" >> $GITHUB_STEP_SUMMARY
