@@ -1,0 +1,14 @@
+# Supabase temp files
+supabase/.temp/
+supabase/.branches/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# macOS
+.DS_Store
+
+# Node modules
+node_modules/
