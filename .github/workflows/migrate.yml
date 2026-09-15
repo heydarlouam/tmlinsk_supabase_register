@@ -37,6 +37,10 @@ jobs:
           echo "🔗 Linking to project: ${{ inputs.project_ref }}"
           supabase link --project-ref ${{ inputs.project_ref }}
           
+          echo "📝 Replacing placeholders..."
+          sed -i "s/NEW_PROJECT_REF/${{ inputs.project_ref }}/g" supabase/migrations/0001_seed_categories.sql
+          sed -i "s/PLACEHOLDER_PROJECT_REF/${{ inputs.project_ref }}/g" supabase/migrations/0002_fix_icon_urls.sql
+          
           echo "📦 Applying migrations..."
           supabase db push
           
@@ -58,22 +62,18 @@ jobs:
           
           echo "Keys response: $KEYS"
           
-          # اول service_role قدیمی رو امتحان کن
           SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.name=="service_role") | .api_key // empty')
           
-          # اگه نبود، secret key جدید رو امتحان کن
           if [ -z "$SERVICE_KEY" ] || [ "$SERVICE_KEY" = "null" ]; then
             echo "⚠️ service_role not found, trying secret key..."
             SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.type=="secret") | .api_key // empty')
           fi
           
-          # اگه بازم نبود، secret key رو از اسمش بگیر
           if [ -z "$SERVICE_KEY" ] || [ "$SERVICE_KEY" = "null" ]; then
             echo "⚠️ secret key not found by type, trying by name..."
             SERVICE_KEY=$(echo "$KEYS" | jq -r '.[] | select(.name | test("secret"; "i")) | .api_key // empty')
           fi
           
-          # اگه هنوز نبود، خطا بده
           if [ -z "$SERVICE_KEY" ] || [ "$SERVICE_KEY" = "null" ]; then
             echo "❌ Failed to get any secret key"
             echo "Keys response: $KEYS"
@@ -135,4 +135,4 @@ jobs:
           echo "- ✅ ساخت bucket \`images\` + ۴ پالیسی Storage" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ آپلود ۶۴ فایل استوریج" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Deploy ۴ Edge Function" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ درج ۶۴ رکورد \`categories_link\`" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ درج ۶۴ رکورد \`categories_link\` با URL جدید" >> $GITHUB_STEP_SUMMARY
