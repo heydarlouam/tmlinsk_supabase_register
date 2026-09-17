@@ -93,6 +93,74 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ inputs.db_password }}
 
       # ============================================
+      # ۱.۷. ساخت جدول wake_up_supabase + Cron Job
+      # ============================================
+      - name: Setup wake_up_supabase table and cron
+        run: |
+          echo "🛌 Setting up wake_up_supabase table..."
+
+          PGPASSWORD="${{ inputs.db_password }}" psql \
+            -h "${{ inputs.db_host }}" \
+            -p "${{ inputs.db_port }}" \
+            -U "${{ inputs.db_user }}" \
+            -d postgres <<'SQL'
+          create table if not exists public.wake_up_supabase (
+            id bigserial primary key,
+            created_at timestamptz default now()
+          );
+
+          alter table public.wake_up_supabase enable row level security;
+
+          drop policy if exists "anon insert wake_up_supabase" on public.wake_up_supabase;
+          create policy "anon insert wake_up_supabase"
+          on public.wake_up_supabase
+          for insert
+          to anon
+          with check (true);
+
+          drop policy if exists "anon select wake_up_supabase" on public.wake_up_supabase;
+          create policy "anon select wake_up_supabase"
+          on public.wake_up_supabase
+          for select
+          to anon
+          using (true);
+
+          grant insert, select on public.wake_up_supabase to anon;
+          grant usage, select on sequence public.wake_up_supabase_id_seq to anon;
+          SQL
+
+          echo "✅ Table + GRANT + Policy created!"
+
+          PGPASSWORD="${{ inputs.db_password }}" psql \
+            -h "${{ inputs.db_host }}" \
+            -p "${{ inputs.db_port }}" \
+            -U "${{ inputs.db_user }}" \
+            -d postgres <<'SQL'
+          create extension if not exists pg_cron;
+
+          do $$
+          begin
+            if exists (select 1 from cron.job where jobname = 'delete-old-wake-up-rows') then
+              perform cron.unschedule('delete-old-wake-up-rows');
+            end if;
+          end $$;
+
+          select cron.schedule(
+            'delete-old-wake-up-rows',
+            '0 3 * * *',
+            $$
+              delete from public.wake_up_supabase
+              where created_at < now() - interval '7 days';
+            $$
+          );
+          SQL
+
+          echo "✅ Cron job scheduled!"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
+          SUPABASE_DB_PASSWORD: ${{ inputs.db_password }}
+
+      # ============================================
       # ۲. گرفتن Secret Key
       # ============================================
       - name: Get project API keys
@@ -152,3 +220,5 @@ jobs:
           echo "|------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| **Project Ref** | \`${{ inputs.project_ref }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Project URL** | \`https://${{ inputs.project_ref }}.supabase.co\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Wake-up Table** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Cron Job** | ✅ هر روز ۳ صبح UTC |" >> $GITHUB_STEP_SUMMARY
