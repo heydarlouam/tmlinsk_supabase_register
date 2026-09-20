@@ -200,10 +200,21 @@ jobs:
       # ============================================
       - name: Deploy Edge Functions
         run: |
-          for func in create-appointment get-profile Upload_Api visit-profile-link; do
-            supabase functions deploy $func \
+          for func in \
+            configure-ssl \
+            create-panel-website \
+            create-upload-folder \
+            create-static-website \
+            create-appointment \
+            get-profile \
+            Upload_Api \
+            visit-profile-link
+          do
+            echo "🚀 Deploying $func ..."
+            supabase functions deploy "$func" \
               --project-ref ${{ inputs.project_ref }} \
               --no-verify-jwt
+            echo "✅ $func deployed"
           done
         env:
           SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
