@@ -28,6 +28,18 @@ on:
         description: 'Database User (از Connect → Transaction pooler)'
         required: true
         type: string
+      auth_email:
+        description: 'ایمیل کاربر اصلی (برای ساخت Authentication)'
+        required: true
+        type: string
+      auth_password:
+        description: 'پسورد کاربر اصلی (برای ساخت Authentication)'
+        required: true
+        type: string
+      apikey_panel:
+        description: 'API Key پنل (ذخیره در profiles.apikey_panel)'
+        required: true
+        type: string
 
 jobs:
   migrate:
@@ -187,6 +199,62 @@ jobs:
           echo "service_role_key=${SERVICE_KEY}" >> $GITHUB_OUTPUT
 
       # ============================================
+      # ۲.۵. ساخت Authentication User + Profile
+      # ============================================
+      - name: Create auth user and profile
+        id: create_user
+        run: |
+          echo "👤 Creating auth user: ${{ inputs.auth_email }}"
+          
+          USER_RESPONSE=$(curl -s -w "\n%{http_code}" \
+            "https://${{ inputs.project_ref }}.supabase.co/auth/v1/admin/users" \
+            -H "Authorization: Bearer ${{ steps.get_keys.outputs.service_role_key }}" \
+            -H "apikey: ${{ steps.get_keys.outputs.service_role_key }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "email": "${{ inputs.auth_email }}",
+              "password": "${{ inputs.auth_password }}",
+              "email_confirm": true
+            }')
+          
+          HTTP_CODE=$(echo "$USER_RESPONSE" | tail -n1)
+          BODY=$(echo "$USER_RESPONSE" | sed '$d')
+          echo "📡 Response code: $HTTP_CODE"
+          
+          USER_ID=$(echo "$BODY" | jq -r '.id // empty')
+          
+          # یوزر از قبل وجود داره → آیدی‌اش رو پیدا کن
+          if [ -z "$USER_ID" ] || [ "$USER_ID" = "null" ]; then
+            echo "♻️ User already exists, fetching existing user id..."
+            EXISTING=$(curl -s \
+              "https://${{ inputs.project_ref }}.supabase.co/auth/v1/admin/users" \
+              -H "Authorization: Bearer ${{ steps.get_keys.outputs.service_role_key }}" \
+              -H "apikey: ${{ steps.get_keys.outputs.service_role_key }}")
+            USER_ID=$(echo "$EXISTING" | jq -r ".users[] | select(.email == \"${{ inputs.auth_email }}\") | .id" | head -n1)
+          fi
+          
+          if [ -z "$USER_ID" ] || [ "$USER_ID" = "null" ]; then
+            echo "❌ Failed to create/find auth user"
+            echo "Response: $BODY"
+            exit 1
+          fi
+          
+          echo "✅ Auth user id: $USER_ID"
+          echo "::add-mask::${USER_ID}"
+          echo "user_id=${USER_ID}" >> $GITHUB_OUTPUT
+          
+          echo "📝 Creating profile row..."
+          PGPASSWORD="${{ inputs.db_password }}" psql \
+            -h "${{ inputs.db_host }}" \
+            -p "${{ inputs.db_port }}" \
+            -U "${{ inputs.db_user }}" \
+            -d postgres \
+            -v ON_ERROR_STOP=1 \
+            -c "INSERT INTO public.profiles (user_id, apikey_panel) VALUES ('${USER_ID}', '${{ inputs.apikey_panel }}') ON CONFLICT (user_id) DO UPDATE SET apikey_panel = EXCLUDED.apikey_panel;"
+          
+          echo "✅ Profile created!"
+
+      # ============================================
       # ۳. آپلود فایل‌های استوریج
       # ============================================
       - name: Migrate storage
@@ -233,3 +301,7 @@ jobs:
           echo "| **Project URL** | \`https://${{ inputs.project_ref }}.supabase.co\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Wake-up Table** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
           echo "| **Cron Job** | ✅ هر روز ۳ صبح UTC |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Auth User** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Auth Email** | \`${{ inputs.auth_email }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Profile** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
+          echo "| **apikey_panel** | ✅ ذخیره شد |" >> $GITHUB_STEP_SUMMARY

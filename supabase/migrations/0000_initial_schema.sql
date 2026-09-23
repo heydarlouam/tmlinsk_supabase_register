@@ -676,7 +676,7 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "fullname" "text",
     "brand_name" "text",
     "bio" "text",
-    "path_url" "text" NOT NULL,
+    "path_url" "text",
     "phone" "text",
     "logo_url" "text",
     "domain_url" "text",
@@ -688,6 +688,7 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "page_type" "text",
     "fonts" "text",
     "pass" "text",
+    "apikey_panel" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
 );
 
@@ -807,6 +808,11 @@ ALTER TABLE ONLY "public"."profile_links"
 
 ALTER TABLE ONLY "public"."profiles"
     ADD CONSTRAINT "profiles_path_url_key" UNIQUE ("path_url");
+
+
+
+ALTER TABLE ONLY "public"."profiles"
+    ADD CONSTRAINT "profiles_user_id_key" UNIQUE ("user_id");
 
 
 
