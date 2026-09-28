@@ -1,0 +1,11 @@
+# config.toml
+# تنظیمات Edge Functionهای پروژه
+# https://supabase.com/docs/guides/functions/function-configuration
+
+# ============================================
+# register-user
+# ثبت‌نام کاربران از طریق پنل بدون نیاز به JWT
+# (کاربر هنوز لاگین نکرده، پس JWT نداره)
+# ============================================
+[functions.register-user]
+verify_jwt = false

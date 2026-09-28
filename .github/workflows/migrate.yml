@@ -266,7 +266,8 @@ jobs:
             -d '{
               "email": "${{ inputs.auth_email }}",
               "password": "${{ inputs.auth_password }}",
-              "email_confirm": true
+              "email_confirm": true,
+              "app_metadata": { "role": "admin" }
             }')
           
           HTTP_CODE=$(echo "$USER_RESPONSE" | tail -n1)
@@ -316,6 +317,18 @@ jobs:
           NEW_SERVICE_ROLE_KEY: ${{ steps.get_keys.outputs.service_role_key }}
 
       # ============================================
+      # ۳.۵. تنظیم PANEL_APIKEY برای Edge Function
+      # ============================================
+      - name: Set Edge Function secret
+        run: |
+          echo "🔐 Setting PANEL_APIKEY for register-user function..."
+          supabase secrets set PANEL_APIKEY="${{ inputs.apikey_panel }}" \
+            --project-ref ${{ inputs.project_ref }}
+          echo "✅ Secret set!"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
+
+      # ============================================
       # ۴. Deploy Edge Functions
       # ============================================
       - name: Deploy Edge Functions
@@ -327,6 +340,7 @@ jobs:
             create-static-website \
             create-appointment \
             get-profile \
+            register-user \
             Upload_Api \
             visit-profile-link
           do
@@ -361,3 +375,5 @@ jobs:
           echo "| **Auth Email** | \`${{ inputs.auth_email }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Profile** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
           echo "| **apikey_panel** | ✅ ذخیره شد |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Admin Policies** | ✅ اضافه شد |" >> $GITHUB_STEP_SUMMARY
+          echo "| **PANEL_APIKEY Secret** | ✅ تنظیم شد |" >> $GITHUB_STEP_SUMMARY

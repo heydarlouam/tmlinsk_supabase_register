@@ -32,7 +32,8 @@ Supabase جدید نصب می‌شود.
 | ۲ | **Get project API keys** | دریافت `service_role` key از Supabase Management API و ماسک کردن آن در لاگ‌ها |
 | ۲.۵ | **Create auth user and profile** | ساخت یوزر احراز هویت + درج رکورد پروفایل *(قابلیت جدید)* |
 | ۳ | **Migrate storage** | آپلود تمام فایل‌های پوشه `storage-images/` به bucket به نام `images` |
-| ۴ | **Deploy Edge Functions** | دیپلوی ۸ عدد Edge Function روی پروژه |
+| ۳.۵ | **Set Edge Function secret** | تنظیم `PANEL_APIKEY` روی پروژه (استفاده در Edge Function ثبت‌نام) *(قابلیت جدید)* |
+| ۴ | **Deploy Edge Functions** | دیپلوی ۹ عدد Edge Function روی پروژه |
 | ۵ | **Summary** | تولید گزارش نهایی در GitHub Step Summary |
 
 ---
@@ -62,6 +63,7 @@ Supabase جدید نصب می‌شود.
 | نام | کاربرد |
 |---|---|
 | `get-profile` | دریافت کامل پروفایل عمومی کاربر به همراه لینک‌ها، بنرها، کارت‌های بانکی و گواهی‌ها (بر اساس `domain_url` یا `path_url`) |
+| `register-user` | ثبت‌نام کاربر جدید از پنل (بدون نیاز به JWT) با اعتبارسنجی `apikey_panel` و `path_url` *(جدید)* |
 | `create-appointment` | ثبت نوبت توسط بازدیدکننده صفحه |
 | `visit-profile-link` | افزایش شمارنده بازدید یک لینک |
 | `Upload_Api` | تولید Presigned URL برای آپلود فایل به Arvan Storage و حذف فایل |
@@ -72,6 +74,9 @@ Supabase جدید نصب می‌شود.
 
 > تمام این Functionها با پرچم `--no-verify-jwt` دیپلوی می‌شوند و با سرویس‌های
 > **آروان کلود** (ArvanCloud) برای Storage و CDN ادغام شده‌اند.
+>
+> تنها `register-user` علاوه بر این، در `supabase/config.toml` با `verify_jwt = false`
+> تنظیم شده است تا کاربران بدون لاگین (و بدون JWT) بتوانند ثبت‌نام کنند.
 
 ---
 
@@ -89,6 +94,9 @@ Supabase جدید نصب می‌شود.
    - `apikey_panel` ← کلید پنل ارسالی
    - `domain_url` ← دامنه ورودی (`site_url`) به همان شکلی که وارد شده، مثلاً `tmlinks.ir`
    - `brand_name` ← بخش اصلی دامنه بدون پسوند، مثلاً `tmlinks`
+
+   همچنین `app_metadata` این کاربر با `role: admin` تنظیم می‌شود تا Policyهای
+   ادمین (فایل `0002_admin_policies.sql`) برایش اعمال شوند.
 
    سایر فیلدها (از جمله `path_url`) خالی باقی می‌مانند تا بعداً توسط کاربر تکمیل شوند.
    این INSERT با `ON CONFLICT (user_id) DO UPDATE` انجام می‌شود تا در اجراهای
@@ -136,6 +144,10 @@ ALTER TABLE ONLY "public"."profiles"
     ADD CONSTRAINT "profiles_user_id_key" UNIQUE ("user_id");
 ```
 
+فایل `supabase/migrations/0002_admin_policies.sql` نیز **Policyهای ادمین** را برای
+جدول `profiles` اضافه می‌کند. کاربری که `app_metadata.role = 'admin'` داشته باشد
+می‌تواند **همه پروفایل‌ها** را ببیند، ویرایش و حذف کند:
+
 ---
 
 ## 🛠️ نحوه اجرا
@@ -160,6 +172,47 @@ ALTER TABLE ONLY "public"."profiles"
 
 ---
 
+## 👤 ثبت‌نام کاربر جدید (قابلیت اضافه‌شده)
+
+مرحله **۳.۵** مقدار `PANEL_APIKEY` را به عنوان Secret روی پروژه تنظیم می‌کند
+(برابر با مقدار `apikey_panel` ورودی). سپس کاربران می‌توانند از طریق Edge Function
+`register-user` ثبت‌نام کنند:
+
+```bash
+POST {SUPABASE_URL}/functions/v1/register-user
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "secret123",
+  "apikey_panel": "<همان مقداری که در ورک‌فلو وارد کردید>",
+  "path_url": "username"
+}
+```
+
+این Function به صورت خودکار این کارها را انجام می‌دهد:
+
+1. ✅ **اعتبارسنجی** ایمیل، پسورد (حداقل ۶ کاراکتر) و `path_url` (۳ تا ۵۰ کاراکتر
+   از حروف انگلیسی، اعداد، `-` و `_`)
+2. ✅ **بررسی `apikey_panel`** با مقدار مخفی `PANEL_APIKEY` به روش امن (timing-safe)
+3. ✅ **بررسی تکراری نبودن** `path_url`
+4. ✅ **ساخت کاربر** در Auth با `app_metadata.role = 'user'` (کاربر عادی)
+5. ✅ **ساخت پروفایل** با `user_id`، `apikey_panel` و `path_url`
+6. ✅ **Rollback** — اگر ساخت پروفایل شکست بخورد، کاربر Auth به طور خودکار حذف می‌شود
+
+> 💡 کاربر ساخته‌شده باید ایمیل خود را تأیید کند (`email_confirm: false`) تا
+> بتواند لاگین کند. در صورت تکراری بودن ایمیل یا `path_url`، کد `409` برگردانده
+> می‌شود.
+
+**تفاوت نقش‌ها:**
+
+| کاربر | `app_metadata.role` | دسترسی |
+|---|---|---|
+| کاربر اصلی (ساخته‌شده در ورک‌فلو) | `admin` | دیدن، ویرایش و حذف **همه** پروفایل‌ها |
+| کاربران ثبت‌نام‌شده از پنل | `user` | فقط پروفایل خودشان |
+
+---
+
 ## 📁 ساختار پروژه
 
 ```
@@ -168,9 +221,11 @@ ALTER TABLE ONLY "public"."profiles"
 ├── scripts/migrate-storage.sh      # اسکریپت آپلود فایل‌ها به Storage
 ├── storage-images/                 # آیکون‌ها و تصاویر (۶۸+ فایل)
 ├── supabase/
-│   ├── functions/                  # ۸ عدد Edge Function
+│   ├── config.toml                 # تنظیمات Edge Functionها (verify_jwt)
+│   ├── functions/                  # ۹ عدد Edge Function
 │   └── migrations/
 │       ├── 0000_initial_schema.sql # ساختار کامل دیتابیس
-│       └── 0001_seed_categories.sql# داده‌های اولیه دسته‌بندی‌ها
+│       ├── 0001_seed_categories.sql# داده‌های اولیه دسته‌بندی‌ها
+│       └── 0002_admin_policies.sql # Policyهای ادمین برای profiles
 └── tmlinks.mov                     # دموی پروژه
 ```
