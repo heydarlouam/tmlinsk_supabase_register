@@ -40,6 +40,10 @@ on:
         description: 'API Key پنل (ذخیره در profiles.apikey_panel)'
         required: true
         type: string
+      site_url:
+        description: 'دامنه پنل (مثلاً tmlinks.ir)'
+        required: true
+        type: string
 
 jobs:
   migrate:
@@ -173,8 +177,44 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ inputs.db_password }}
 
       # ============================================
-      # ۲. گرفتن Secret Key
+      # ۱.۸. کانفیگ Auth URLs (site_url + Redirect URLs)
       # ============================================
+      - name: Configure Auth URLs
+        run: |
+          # نرمال‌سازی دامنه: حذف اسلش و https/http از ابتدا و www
+          RAW_DOMAIN="${{ inputs.site_url }}"
+          DOMAIN="$(echo "$RAW_DOMAIN" | sed -E 's#^https?://##i; s#^www\.##; s#/+$##')"
+          SITE_URL="https://console.${DOMAIN}"
+
+          echo "🌐 Domain : $DOMAIN"
+          echo "🔗 Site URL      : $SITE_URL"
+          echo "🔗 Redirect URLs : ${SITE_URL}/**,${SITE_URL}"
+
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X PATCH \
+            "https://api.supabase.com/v1/projects/${{ inputs.project_ref }}/config/auth" \
+            -H "Authorization: Bearer ${{ inputs.access_token }}" \
+            -H "Content-Type: application/json" \
+            -d "$(jq -n --arg site "$SITE_URL" --arg allow "${SITE_URL}/**,${SITE_URL}" '{site_url: $site, uri_allow_list: $allow}')")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "📡 Response code: $HTTP_CODE"
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "❌ Failed to configure auth URLs"
+            echo "Response: $BODY"
+            exit 1
+          fi
+
+          echo "✅ Auth URLs configured!"
+          echo "site_url=$SITE_URL" >> $GITHUB_OUTPUT
+        id: auth_urls
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
+
+      # ============================================
+      # ۲. گرفتن Secret Key
+      # =============================================
       - name: Get project API keys
         id: get_keys
         run: |
@@ -299,6 +339,8 @@ jobs:
           echo "|------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| **Project Ref** | \`${{ inputs.project_ref }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Project URL** | \`https://${{ inputs.project_ref }}.supabase.co\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Site URL** | \`${{ steps.auth_urls.outputs.site_url }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Redirect URLs** | \`${{ steps.auth_urls.outputs.site_url }}/**,${{ steps.auth_urls.outputs.site_url }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Wake-up Table** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
           echo "| **Cron Job** | ✅ هر روز ۳ صبح UTC |" >> $GITHUB_STEP_SUMMARY
           echo "| **Auth User** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY

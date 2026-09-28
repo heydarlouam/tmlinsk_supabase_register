@@ -20,7 +20,7 @@ Supabase جدید نصب می‌شود.
 
 ## 🚀 این پروژه دقیقاً چه کار می‌کند؟
 
-ورک‌فلو `Migrate Supabase Project` (در `.github/workflows/migrate.yml`) این ۶ مرحله را
+ورک‌فلو `Migrate Supabase Project` (در `.github/workflows/migrate.yml`) این مراحل را
 به ترتیب اجرا می‌کند:
 
 | مرحله | نام | کار انجام‌شده |
@@ -28,6 +28,7 @@ Supabase جدید نصب می‌شود.
 | ۱ | **Link and migrate** | اتصال به پروژه، جایگزینی `NEW_PROJECT_REF` در فایل seed و اجرای `supabase db push` برای ساخت تمام جداول، توابع RPC و Policyها |
 | ۱.۵ | **Fix icon URLs** | اصلاح مستقیم `icon_url`های جدول `categories_link` با `psql` (جایگزینی placeholder با Project Ref واقعی) |
 | ۱.۷ | **wake_up_supabase + Cron** | ساخت جدول `wake_up_supabase` + Policyهای anon + زمان‌بندی `pg_cron` برای پاکسازی رکوردهای قدیمی هر روز ساعت ۳ صبح UTC |
+| ۱.۸ | **Configure Auth URLs** | تنظیم `site_url` و `uri_allow_list` (Redirect URLs) از طریق Supabase Management API؛ دامنه ورودی (`site_url`) به صورت خودکار به `console.دامنه` تبدیل می‌شود *(قابلیت جدید)* |
 | ۲ | **Get project API keys** | دریافت `service_role` key از Supabase Management API و ماسک کردن آن در لاگ‌ها |
 | ۲.۵ | **Create auth user and profile** | ساخت یوزر احراز هویت + درج رکورد پروفایل *(قابلیت جدید)* |
 | ۳ | **Migrate storage** | آپلود تمام فایل‌های پوشه `storage-images/` به bucket به نام `images` |
@@ -40,9 +41,9 @@ Supabase جدید نصب می‌شود.
 
 فایل `supabase/migrations/0000_initial_schema.sql` شامل:
 
-- **۱۳ جدول:** `profiles`, `seo_profiles`, `profile_links`, `profile_categories`,
+- **۱۰ جدول:** `profiles`, `profile_links`, `profile_categories`,
   `category_items`, `bank_cards`, `banners`, `certificates`, `appointments`,
-  `working_hours`, `tickets`, `api_bucket`, `categories_link`
+  `working_hours`, `categories_link`
 - **توابع RPC:** `get_profile_by_path`, `get_profile_by_domain`, `insert_appointment`,
   `get_appointments_by_date`, `get_monthly_appointments`, `search_appointments`,
   `increment_link_visit`, `get_banners`, `get_categories_by_profile`,
@@ -93,13 +94,18 @@ Supabase جدید نصب می‌شود.
 
 ### 📥 ورودی‌های جدید ورک‌فلو
 
-سه ورودی جدید به `workflow_dispatch` اضافه شده است:
+چهار ورودی جدید به `workflow_dispatch` اضافه شده است:
 
 ```yaml
 auth_email:      # ایمیل کاربر اصلی
 auth_password:   # پسورد کاربر اصلی
 apikey_panel:    # API Key پنل
+site_url:        # دامنه پنل (مثلاً tmlinks.ir)
 ```
+
+> `site_url` فقط دامنه را می‌گیرد (بدون `console.`)؛ مرحله **۱.۸** به صورت خودکار
+> `https://console.دامنه` را برای `site_url` و `uri_allow_list` (Redirect URLs)
+> تولید و اعمال می‌کند.
 
 ### 🗃️ تغییرات دیتابیس
 
@@ -134,6 +140,7 @@ ALTER TABLE ONLY "public"."profiles"
 | `auth_email` | ایمیل کاربر اصلی |
 | `auth_password` | پسورد کاربر اصلی |
 | `apikey_panel` | API Key پنل |
+| `site_url` | دامنه پنل (مثلاً `tmlinks.ir`)؛ به `console.دامنه` تبدیل می‌شود |
 
 > ⚠️ **توصیه امنیتی:** به جای وارد کردن مستقیم `auth_password` و `apikey_panel`،
 > آن‌ها را در **GitHub Secrets** ذخیره کنید و در زمان اجرا ارجاع دهید.

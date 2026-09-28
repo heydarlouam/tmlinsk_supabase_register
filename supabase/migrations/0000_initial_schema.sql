@@ -532,24 +532,6 @@ SET default_tablespace = '';
 SET default_table_access_method = "heap";
 
 
-CREATE TABLE IF NOT EXISTS "public"."api_bucket" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "profiles_id" "uuid" NOT NULL,
-    "accesskey" "text",
-    "secretkey" "text",
-    "bucket" "text",
-    "region" "text",
-    "endpoint" "text",
-    "publicurl" "text",
-    "apikeypanel" "text",
-    "bucket_project_name" "text",
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
-);
-
-
-ALTER TABLE "public"."api_bucket" OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."appointments" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "profiles_id" "uuid" NOT NULL,
@@ -696,51 +678,6 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
 ALTER TABLE "public"."profiles" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."seo_profiles" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "profiles_id" "uuid" NOT NULL,
-    "displayname" "text",
-    "brandname" "text",
-    "jobtitle" "text",
-    "description" "text",
-    "location" "text",
-    "profileurl" "text",
-    "seotitle" "text",
-    "seodescription" "text",
-    "canonicalurl" "text",
-    "alternatenames" "jsonb" DEFAULT '[]'::"jsonb",
-    "searchterms" "jsonb" DEFAULT '[]'::"jsonb",
-    "knowsabout" "jsonb" DEFAULT '[]'::"jsonb",
-    "launchericon" "text",
-    "splashlogolight" "text",
-    "splashlogodark" "text",
-    "pwaenabled" boolean DEFAULT false NOT NULL,
-    "google_verification_url" "text",
-    "robots_url" "text",
-    "sitemap_url" "text",
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
-);
-
-
-ALTER TABLE "public"."seo_profiles" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."tickets" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "profiles_id" "uuid" NOT NULL,
-    "fullname" "text",
-    "phone" "text",
-    "path_url" "text",
-    "requested_type" "text",
-    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
-    "message" "text",
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
-);
-
-
-ALTER TABLE "public"."tickets" OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."working_hours" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "profiles_id" "uuid" NOT NULL,
@@ -759,11 +696,6 @@ CREATE TABLE IF NOT EXISTS "public"."working_hours" (
 
 
 ALTER TABLE "public"."working_hours" OWNER TO "postgres";
-
-
-ALTER TABLE ONLY "public"."api_bucket"
-    ADD CONSTRAINT "api_bucket_pkey" PRIMARY KEY ("id");
-
 
 
 ALTER TABLE ONLY "public"."appointments"
@@ -821,27 +753,8 @@ ALTER TABLE ONLY "public"."profiles"
 
 
 
-ALTER TABLE ONLY "public"."seo_profiles"
-    ADD CONSTRAINT "seo_profiles_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."seo_profiles"
-    ADD CONSTRAINT "seo_profiles_profiles_id_key" UNIQUE ("profiles_id");
-
-
-
-ALTER TABLE ONLY "public"."tickets"
-    ADD CONSTRAINT "tickets_pkey" PRIMARY KEY ("id");
-
-
-
 ALTER TABLE ONLY "public"."working_hours"
     ADD CONSTRAINT "working_hours_pkey" PRIMARY KEY ("id");
-
-
-
-CREATE INDEX "idx_api_bucket_profiles_id" ON "public"."api_bucket" USING "btree" ("profiles_id");
 
 
 
@@ -893,20 +806,7 @@ CREATE INDEX "idx_profiles_user_id" ON "public"."profiles" USING "btree" ("user_
 
 
 
-CREATE INDEX "idx_tickets_profiles_id" ON "public"."tickets" USING "btree" ("profiles_id");
-
-
-
-CREATE INDEX "idx_tickets_status" ON "public"."tickets" USING "btree" ("status");
-
-
-
 CREATE INDEX "idx_working_hours_profiles_id" ON "public"."working_hours" USING "btree" ("profiles_id");
-
-
-
-ALTER TABLE ONLY "public"."api_bucket"
-    ADD CONSTRAINT "api_bucket_profiles_id_fkey" FOREIGN KEY ("profiles_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
 
 
@@ -950,16 +850,6 @@ ALTER TABLE ONLY "public"."profiles"
 
 
 
-ALTER TABLE ONLY "public"."seo_profiles"
-    ADD CONSTRAINT "seo_profiles_profiles_id_fkey" FOREIGN KEY ("profiles_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
-
-
-
-ALTER TABLE ONLY "public"."tickets"
-    ADD CONSTRAINT "tickets_profiles_id_fkey" FOREIGN KEY ("profiles_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
-
-
-
 ALTER TABLE ONLY "public"."working_hours"
     ADD CONSTRAINT "working_hours_profiles_id_fkey" FOREIGN KEY ("profiles_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
@@ -969,25 +859,10 @@ CREATE POLICY "anyone can book appointment" ON "public"."appointments" FOR INSER
 
 
 
-CREATE POLICY "anyone can submit ticket" ON "public"."tickets" FOR INSERT TO "authenticated", "anon" WITH CHECK (true);
-
-
-
-ALTER TABLE "public"."api_bucket" ENABLE ROW LEVEL SECURITY;
-
-
 ALTER TABLE "public"."appointments" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "auth delete own profile" ON "public"."profiles" FOR DELETE TO "authenticated" USING (("user_id" = "auth"."uid"()));
-
-
-
-CREATE POLICY "auth full access api_bucket" ON "public"."api_bucket" TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = "api_bucket"."profiles_id") AND ("profiles"."user_id" = "auth"."uid"()))))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = "api_bucket"."profiles_id") AND ("profiles"."user_id" = "auth"."uid"())))));
 
 
 
@@ -1033,22 +908,6 @@ CREATE POLICY "auth full access profile_links" ON "public"."profile_links" TO "a
 
 
 
-CREATE POLICY "auth full access seo_profiles" ON "public"."seo_profiles" TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = "seo_profiles"."profiles_id") AND ("profiles"."user_id" = "auth"."uid"()))))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = "seo_profiles"."profiles_id") AND ("profiles"."user_id" = "auth"."uid"())))));
-
-
-
-CREATE POLICY "auth full access tickets" ON "public"."tickets" TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = "tickets"."profiles_id") AND ("profiles"."user_id" = "auth"."uid"()))))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = "tickets"."profiles_id") AND ("profiles"."user_id" = "auth"."uid"())))));
-
-
-
 CREATE POLICY "auth full access working_hours" ON "public"."working_hours" TO "authenticated" USING ((EXISTS ( SELECT 1
    FROM "public"."profiles"
   WHERE (("profiles"."id" = "working_hours"."profiles_id") AND ("profiles"."user_id" = "auth"."uid"()))))) WITH CHECK ((EXISTS ( SELECT 1
@@ -1084,10 +943,6 @@ ALTER TABLE "public"."category_items" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."certificates" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "owner can delete api_bucket" ON "public"."api_bucket" FOR DELETE USING ("public"."owns_profile"("profiles_id"));
-
-
-
 CREATE POLICY "owner can delete appointments" ON "public"."appointments" FOR DELETE USING ("public"."owns_profile"("profiles_id"));
 
 
@@ -1118,19 +973,7 @@ CREATE POLICY "owner can delete profile_links" ON "public"."profile_links" FOR D
 
 
 
-CREATE POLICY "owner can delete seo_profiles" ON "public"."seo_profiles" FOR DELETE USING ("public"."owns_profile"("profiles_id"));
-
-
-
-CREATE POLICY "owner can delete tickets" ON "public"."tickets" FOR DELETE USING ("public"."owns_profile"("profiles_id"));
-
-
-
 CREATE POLICY "owner can delete working_hours" ON "public"."working_hours" FOR DELETE USING ("public"."owns_profile"("profiles_id"));
-
-
-
-CREATE POLICY "owner can insert api_bucket" ON "public"."api_bucket" FOR INSERT WITH CHECK ("public"."owns_profile"("profiles_id"));
 
 
 
@@ -1160,15 +1003,7 @@ CREATE POLICY "owner can insert profile_links" ON "public"."profile_links" FOR I
 
 
 
-CREATE POLICY "owner can insert seo_profiles" ON "public"."seo_profiles" FOR INSERT WITH CHECK ("public"."owns_profile"("profiles_id"));
-
-
-
 CREATE POLICY "owner can insert working_hours" ON "public"."working_hours" FOR INSERT WITH CHECK ("public"."owns_profile"("profiles_id"));
-
-
-
-CREATE POLICY "owner can update api_bucket" ON "public"."api_bucket" FOR UPDATE USING ("public"."owns_profile"("profiles_id")) WITH CHECK ("public"."owns_profile"("profiles_id"));
 
 
 
@@ -1204,19 +1039,7 @@ CREATE POLICY "owner can update profile_links" ON "public"."profile_links" FOR U
 
 
 
-CREATE POLICY "owner can update seo_profiles" ON "public"."seo_profiles" FOR UPDATE USING ("public"."owns_profile"("profiles_id")) WITH CHECK ("public"."owns_profile"("profiles_id"));
-
-
-
-CREATE POLICY "owner can update tickets" ON "public"."tickets" FOR UPDATE USING ("public"."owns_profile"("profiles_id")) WITH CHECK ("public"."owns_profile"("profiles_id"));
-
-
-
 CREATE POLICY "owner can update working_hours" ON "public"."working_hours" FOR UPDATE USING ("public"."owns_profile"("profiles_id")) WITH CHECK ("public"."owns_profile"("profiles_id"));
-
-
-
-CREATE POLICY "owner can view api_bucket" ON "public"."api_bucket" FOR SELECT USING ("public"."owns_profile"("profiles_id"));
 
 
 
@@ -1233,10 +1056,6 @@ CREATE POLICY "owner can view banners" ON "public"."banners" FOR SELECT USING ("
 
 
 CREATE POLICY "owner can view certificates" ON "public"."certificates" FOR SELECT USING ("public"."owns_profile"("profiles_id"));
-
-
-
-CREATE POLICY "owner can view tickets" ON "public"."tickets" FOR SELECT USING ("public"."owns_profile"("profiles_id"));
 
 
 
@@ -1269,22 +1088,12 @@ CREATE POLICY "public can view profiles" ON "public"."profiles" FOR SELECT TO "a
 
 
 
-CREATE POLICY "public can view seo_profiles" ON "public"."seo_profiles" FOR SELECT TO "authenticated", "anon" USING (true);
-
-
-
 CREATE POLICY "public can view working_hours" ON "public"."working_hours" FOR SELECT TO "authenticated", "anon" USING (true);
 
 
 
-ALTER TABLE "public"."seo_profiles" ENABLE ROW LEVEL SECURITY;
-
-
 CREATE POLICY "service_role full access to profile_links" ON "public"."profile_links" TO "service_role" USING (true) WITH CHECK (true);
 
-
-
-ALTER TABLE "public"."tickets" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."working_hours" ENABLE ROW LEVEL SECURITY;
@@ -1357,12 +1166,6 @@ GRANT ALL ON FUNCTION "public"."search_appointments"("p_profiles_id" "uuid", "p_
 
 
 
-GRANT SELECT,MAINTAIN ON TABLE "public"."api_bucket" TO "anon";
-GRANT SELECT,INSERT,DELETE,MAINTAIN,UPDATE ON TABLE "public"."api_bucket" TO "authenticated";
-GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."api_bucket" TO "service_role";
-
-
-
 GRANT SELECT,MAINTAIN ON TABLE "public"."appointments" TO "anon";
 GRANT SELECT,INSERT,DELETE,MAINTAIN,UPDATE ON TABLE "public"."appointments" TO "authenticated";
 GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."appointments" TO "service_role";
@@ -1414,18 +1217,6 @@ GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."profile_links" TO 
 GRANT SELECT,MAINTAIN ON TABLE "public"."profiles" TO "anon";
 GRANT SELECT,INSERT,DELETE,MAINTAIN,UPDATE ON TABLE "public"."profiles" TO "authenticated";
 GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."profiles" TO "service_role";
-
-
-
-GRANT SELECT,MAINTAIN ON TABLE "public"."seo_profiles" TO "anon";
-GRANT SELECT,INSERT,DELETE,MAINTAIN,UPDATE ON TABLE "public"."seo_profiles" TO "authenticated";
-GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."seo_profiles" TO "service_role";
-
-
-
-GRANT SELECT,MAINTAIN ON TABLE "public"."tickets" TO "anon";
-GRANT SELECT,INSERT,DELETE,MAINTAIN,UPDATE ON TABLE "public"."tickets" TO "authenticated";
-GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."tickets" TO "service_role";
 
 
 
