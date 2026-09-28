@@ -150,7 +150,23 @@ ALTER TABLE ONLY "public"."profiles"
 
 ---
 
-## 🛠️ نحوه اجرا
+## � اصلاحات امنیتی (`0003_security_fixes.sql`)
+
+فایل `supabase/migrations/0003_security_fixes.sql` سه آسیب‌پذیری را برطرف می‌کند:
+
+| ردیف | مشکل | راه‌حل |
+|---|---|---|
+| ۱ | Policy `public can view profiles` به **هر کسی** (حتی `anon`) اجازه می‌داد کل جدول `profiles` را مستقیم بخواند — شامل `apikey_panel` و `pass` | حذف Policy (داده‌های عمومی از طریق RPCهای `SECURITY DEFINER` سرو می‌شوند) |
+| ۲ | Policy `auth insert own profile` به هر کاربر اجازه می‌داد مستقیم پروفایل بسازد و **کل مکانیزم `register-user` را دور بزند** | حذف Policy (ثبت‌نام فقط از طریق Edge Function مجاز است) |
+| ۳ | توابع `get_profile_by_path` و `get_profile_by_domain` با `SELECT *` کار می‌کردند و `apikey_panel` را به صورت **متن خام** در پاسخ JSON لو می‌دادند | بازنویسی توابع با **allowlist صریح** از ستون‌های مجاز |
+
+> 💡 **چرا allowlist به جای `SELECT *`؟** اگر در آینده ستون حساس جدیدی به `profiles`
+> اضافه شود، خودبه‌خود در پاسخ RPCها لو نمی‌رود — مگر اینکه صریحاً به این لیست
+> اضافه شود.
+
+---
+
+## �🛠️ نحوه اجرا
 
 به مسیر **Actions → Migrate Supabase Project → Run workflow** بروید و این مقادیر را وارد کنید:
 
@@ -226,6 +242,7 @@ Content-Type: application/json
 │   └── migrations/
 │       ├── 0000_initial_schema.sql # ساختار کامل دیتابیس
 │       ├── 0001_seed_categories.sql# داده‌های اولیه دسته‌بندی‌ها
-│       └── 0002_admin_policies.sql # Policyهای ادمین برای profiles
+│       ├── 0002_admin_policies.sql # Policyهای ادمین برای profiles
+│       └── 0003_security_fixes.sql # حذف Policyهای خطرناک + جلوگیری از لو رفتن apikey_panel
 └── tmlinks.mov                     # دموی پروژه
 ```
