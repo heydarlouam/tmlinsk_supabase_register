@@ -87,10 +87,23 @@ Supabase جدید نصب می‌شود.
 2. **ساخت رکورد پروفایل** — یک رکورد در جدول `profiles` با این فیلدها درج می‌شود:
    - `user_id` ← شناسه یوزری که در مرحله قبل ساخته شد
    - `apikey_panel` ← کلید پنل ارسالی
+   - `domain_url` ← دامنه ورودی (`site_url`) به همان شکلی که وارد شده، مثلاً `tmlinks.ir`
+   - `brand_name` ← بخش اصلی دامنه بدون پسوند، مثلاً `tmlinks`
 
    سایر فیلدها (از جمله `path_url`) خالی باقی می‌مانند تا بعداً توسط کاربر تکمیل شوند.
    این INSERT با `ON CONFLICT (user_id) DO UPDATE` انجام می‌شود تا در اجراهای
    مجدد، مقادیر به‌روزرسانی شوند به جای اینکه خطای تکراری بدهد.
+
+> 💡 **نحوه استخراج `brand_name`:** از ورودی `site_url` ابتدا `http(s)://`، `www.`
+> و اسلش انتهایی حذف می‌شود، سپس public suffix (مثل `.ir` یا `.co.uk`) و
+> ساب‌دامنه‌ها (مثل `console.`) کنار گذاشته می‌شود تا فقط نام اصلی دامنه باقی بماند:
+>
+> | ورودی `site_url` | `domain_url` | `brand_name` |
+> |---|---|---|
+> | `tmlinks.ir` | `tmlinks.ir` | `tmlinks` |
+> | `https://www.tmlinks.ir/` | `tmlinks.ir` | `tmlinks` |
+> | `console.tmlinks.ir` | `console.tmlinks.ir` | `tmlinks` |
+> | `sub.tmlinks.co.uk` | `sub.tmlinks.co.uk` | `tmlinks` |
 
 ### 📥 ورودی‌های جدید ورک‌فلو
 

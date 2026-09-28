@@ -184,9 +184,19 @@ jobs:
           # نرمال‌سازی دامنه: حذف اسلش و https/http از ابتدا و www
           RAW_DOMAIN="${{ inputs.site_url }}"
           DOMAIN="$(echo "$RAW_DOMAIN" | sed -E 's#^https?://##i; s#^www\.##; s#/+$##')"
+
+          # فقط کاراکترهای مجاز دامنه نگه داشته شود (جلوگیری از SQL Injection)
+          DOMAIN="$(echo "$DOMAIN" | sed -E 's#[^a-zA-Z0-9.-]##g')"
+
+          # استخراج brand_name: حذف public suffix (مرکب مثل co.uk یا ساده مثل .ir)
+          # و سپس گرفتن آخرین بخش باقی‌مانده → دامنه اصلی
+          # مثال: tmlinks.ir → tmlinks | console.tmlinks.ir → tmlinks | sub.tmlinks.co.uk → tmlinks
+          BRAND_NAME="$(echo "$DOMAIN" | sed -E 's#(\.(co|com|org|net|ac|gov|edu|mil)\.[a-z]{2}|\.[a-z]{2,})$##i' | awk -F'.' '{print $NF}')"
+
           SITE_URL="https://console.${DOMAIN}"
 
-          echo "🌐 Domain : $DOMAIN"
+          echo "🌐 Domain        : $DOMAIN"
+          echo "🏷️ Brand Name    : $BRAND_NAME"
           echo "🔗 Site URL      : $SITE_URL"
           echo "🔗 Redirect URLs : ${SITE_URL}/**,${SITE_URL}"
 
@@ -208,6 +218,8 @@ jobs:
 
           echo "✅ Auth URLs configured!"
           echo "site_url=$SITE_URL" >> $GITHUB_OUTPUT
+          echo "domain=$DOMAIN" >> $GITHUB_OUTPUT
+          echo "brand_name=$BRAND_NAME" >> $GITHUB_OUTPUT
         id: auth_urls
         env:
           SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
@@ -290,7 +302,7 @@ jobs:
             -U "${{ inputs.db_user }}" \
             -d postgres \
             -v ON_ERROR_STOP=1 \
-            -c "INSERT INTO public.profiles (user_id, apikey_panel) VALUES ('${USER_ID}', '${{ inputs.apikey_panel }}') ON CONFLICT (user_id) DO UPDATE SET apikey_panel = EXCLUDED.apikey_panel;"
+            -c "INSERT INTO public.profiles (user_id, apikey_panel, domain_url, brand_name) VALUES ('${USER_ID}', '${{ inputs.apikey_panel }}', '${{ steps.auth_urls.outputs.domain }}', '${{ steps.auth_urls.outputs.brand_name }}') ON CONFLICT (user_id) DO UPDATE SET apikey_panel = EXCLUDED.apikey_panel, domain_url = EXCLUDED.domain_url, brand_name = EXCLUDED.brand_name;"
           
           echo "✅ Profile created!"
 
@@ -341,6 +353,8 @@ jobs:
           echo "| **Project URL** | \`https://${{ inputs.project_ref }}.supabase.co\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Site URL** | \`${{ steps.auth_urls.outputs.site_url }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Redirect URLs** | \`${{ steps.auth_urls.outputs.site_url }}/**,${{ steps.auth_urls.outputs.site_url }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Domain** | \`${{ steps.auth_urls.outputs.domain }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Brand Name** | \`${{ steps.auth_urls.outputs.brand_name }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Wake-up Table** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
           echo "| **Cron Job** | ✅ هر روز ۳ صبح UTC |" >> $GITHUB_STEP_SUMMARY
           echo "| **Auth User** | ✅ ساخته شد |" >> $GITHUB_STEP_SUMMARY
