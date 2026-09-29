@@ -297,15 +297,20 @@ jobs:
           echo "user_id=${USER_ID}" >> $GITHUB_OUTPUT
           
           echo "📝 Creating profile row..."
+          # apikey_panel از طریق متغیر psql پاس داده می‌شود تا کاراکترهای خاص
+          # (مثل ' یا $) دقیقاً همان مقدار ورودی ذخیره شوند و SQL Injection جلوگیری شود
           PGPASSWORD="${{ inputs.db_password }}" psql \
             -h "${{ inputs.db_host }}" \
             -p "${{ inputs.db_port }}" \
             -U "${{ inputs.db_user }}" \
             -d postgres \
             -v ON_ERROR_STOP=1 \
-            -c "INSERT INTO public.profiles (user_id, apikey_panel, domain_url, brand_name) VALUES ('${USER_ID}', '${{ inputs.apikey_panel }}', '${{ steps.auth_urls.outputs.domain }}', '${{ steps.auth_urls.outputs.brand_name }}') ON CONFLICT (user_id) DO UPDATE SET apikey_panel = EXCLUDED.apikey_panel, domain_url = EXCLUDED.domain_url, brand_name = EXCLUDED.brand_name;"
+            -v apikey_panel="$APIKEY_PANEL_VALUE" \
+            -c "INSERT INTO public.profiles (user_id, apikey_panel, domain_url, brand_name) VALUES ('${USER_ID}', :'apikey_panel', '${{ steps.auth_urls.outputs.domain }}', '${{ steps.auth_urls.outputs.brand_name }}') ON CONFLICT (user_id) DO UPDATE SET apikey_panel = EXCLUDED.apikey_panel, domain_url = EXCLUDED.domain_url, brand_name = EXCLUDED.brand_name;"
           
           echo "✅ Profile created!"
+        env:
+          APIKEY_PANEL_VALUE: ${{ inputs.apikey_panel }}
 
       # ============================================
       # ۳. آپلود فایل‌های استوریج
@@ -322,10 +327,14 @@ jobs:
       - name: Set Edge Function secret
         run: |
           echo "🔐 Setting PANEL_APIKEY for register-user function..."
-          supabase secrets set PANEL_APIKEY="${{ inputs.apikey_panel }}" \
-            --project-ref ${{ inputs.project_ref }}
+          # مقدار از طریق env var پاس داده می‌شود تا bash آن را تفسیر نکند
+          # و دقیقاً همان مقدار ورودی میگریشن ثبت شود
+          supabase secrets set PANEL_APIKEY="$PANEL_APIKEY_VALUE" \
+            --project-ref "$PROJECT_REF"
           echo "✅ Secret set!"
         env:
+          PANEL_APIKEY_VALUE: ${{ inputs.apikey_panel }}
+          PROJECT_REF: ${{ inputs.project_ref }}
           SUPABASE_ACCESS_TOKEN: ${{ inputs.access_token }}
 
       # ============================================

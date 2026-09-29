@@ -165,7 +165,19 @@ ALTER TABLE ONLY "public"."profiles"
 > اضافه شود.
 
 ---
+## 🗝️ اصلاح GRANTهای `service_role` (`0004_service_role_grants.sql`)
 
+نقش `service_role` روی بیشتر جداول فقط `REFERENCES, TRIGGER, TRUNCATE, MAINTAIN`
+داشت و **`SELECT/INSERT/UPDATE/DELETE` نداشت**. این نقص برای Edge Functionهایی که
+از **RPC** استفاده می‌کنند بی‌ضرر بود (RPCهای `SECURITY DEFINER` به عنوان
+`postgres` اجرا می‌شوند و GRANT صدا زننده بی‌اهمیت است)؛ ولی هر تابعی که **مستقیماً**
+با `supabase.from('table')` کار می‌کند با خطای `permission denied for table`
+شکست می‌خورد — دقیقاً علت خطای `خطا در بررسی نام کاربری` در `register-user`.
+
+این migration به `service_role` روی همه جداول `public` دسترسی کامل می‌دهد (امن است،
+چون این کلید RLS را دور می‌زند و فقط سمت سرور استفاده می‌شود).
+
+---
 ## �🛠️ نحوه اجرا
 
 به مسیر **Actions → Migrate Supabase Project → Run workflow** بروید و این مقادیر را وارد کنید:
@@ -240,9 +252,10 @@ Content-Type: application/json
 │   ├── config.toml                 # تنظیمات Edge Functionها (verify_jwt)
 │   ├── functions/                  # ۹ عدد Edge Function
 │   └── migrations/
-│       ├── 0000_initial_schema.sql # ساختار کامل دیتابیس
-│       ├── 0001_seed_categories.sql# داده‌های اولیه دسته‌بندی‌ها
-│       ├── 0002_admin_policies.sql # Policyهای ادمین برای profiles
-│       └── 0003_security_fixes.sql # حذف Policyهای خطرناک + جلوگیری از لو رفتن apikey_panel
+│       ├── 0000_initial_schema.sql    # ساختار کامل دیتابیس
+│       ├── 0001_seed_categories.sql   # داده‌های اولیه دسته‌بندی‌ها
+│       ├── 0002_admin_policies.sql    # Policyهای ادمین برای profiles
+│       ├── 0003_security_fixes.sql    # حذف Policyهای خطرناک + جلوگیری از لو رفتن apikey_panel
+│       └── 0004_service_role_grants.sql # GRANT ALL برای service_role (رفع permission denied)
 └── tmlinks.mov                     # دموی پروژه
 ```
