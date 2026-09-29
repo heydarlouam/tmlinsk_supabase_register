@@ -299,6 +299,7 @@ jobs:
           echo "📝 Creating profile row..."
           # apikey_panel از طریق متغیر psql پاس داده می‌شود تا کاراکترهای خاص
           # (مثل ' یا $) دقیقاً همان مقدار ورودی ذخیره شوند و SQL Injection جلوگیری شود
+          # نکته: :'name' فقط با heredoc یا -f کار می‌کند، با -c نه
           PGPASSWORD="${{ inputs.db_password }}" psql \
             -h "${{ inputs.db_host }}" \
             -p "${{ inputs.db_port }}" \
@@ -306,7 +307,17 @@ jobs:
             -d postgres \
             -v ON_ERROR_STOP=1 \
             -v apikey_panel="$APIKEY_PANEL_VALUE" \
-            -c "INSERT INTO public.profiles (user_id, apikey_panel, domain_url, brand_name) VALUES ('${USER_ID}', :'apikey_panel', '${{ steps.auth_urls.outputs.domain }}', '${{ steps.auth_urls.outputs.brand_name }}') ON CONFLICT (user_id) DO UPDATE SET apikey_panel = EXCLUDED.apikey_panel, domain_url = EXCLUDED.domain_url, brand_name = EXCLUDED.brand_name;"
+            -v user_id="$USER_ID" \
+            -v domain="${{ steps.auth_urls.outputs.domain }}" \
+            -v brand="${{ steps.auth_urls.outputs.brand_name }}" \
+            <<'SQL'
+          INSERT INTO public.profiles (user_id, apikey_panel, domain_url, brand_name)
+          VALUES (:'user_id'::uuid, :'apikey_panel', :'domain', :'brand')
+          ON CONFLICT (user_id) DO UPDATE
+          SET apikey_panel = EXCLUDED.apikey_panel,
+              domain_url = EXCLUDED.domain_url,
+              brand_name = EXCLUDED.brand_name;
+          SQL
           
           echo "✅ Profile created!"
         env:
