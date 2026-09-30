@@ -200,11 +200,14 @@ jobs:
           echo "🔗 Site URL      : $SITE_URL"
           echo "🔗 Redirect URLs : ${SITE_URL}/**,${SITE_URL}"
 
+          # mailer_autoconfirm: true → معادل خاموش کردن "Confirm email" در داشبورد
+          # (داشبورد این toggle را معکوس ذخیره می‌کند: false یعنی تایید ایمیل لازم است)
+          # نتیجه: کاربران بدون نیاز به تایید ایمیل ثبت‌نام می‌شوند و ایمیلی ارسال نمی‌شود
           RESPONSE=$(curl -s -w "\n%{http_code}" -X PATCH \
             "https://api.supabase.com/v1/projects/${{ inputs.project_ref }}/config/auth" \
             -H "Authorization: Bearer ${{ inputs.access_token }}" \
             -H "Content-Type: application/json" \
-            -d "$(jq -n --arg site "$SITE_URL" --arg allow "${SITE_URL}/**,${SITE_URL}" '{site_url: $site, uri_allow_list: $allow}')")
+            -d "$(jq -n --arg site "$SITE_URL" --arg allow "${SITE_URL}/**,${SITE_URL}" '{site_url: $site, uri_allow_list: $allow, mailer_autoconfirm: true}')")
 
           HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
           BODY=$(echo "$RESPONSE" | sed '$d')

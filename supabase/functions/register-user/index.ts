@@ -115,13 +115,13 @@ Deno.serve(async (req) => {
 
     // ============================================
     // ۴. ساخت کاربر جدید در Auth
-    //    email_confirm: false → Supabase ایمیل تایید می‌فرسته
+    //    email_confirm: true → نیازی به تایید ایمیل نیست (mailer_autoconfirm فعال است)
     //    app_metadata: { role: 'user' } → کاربر عادی، نه ادمین
     // ============================================
     const { data: userData, error: userError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password,
-      email_confirm: false,
+      email_confirm: true,
       app_metadata: { role: 'user' }
     });
 
