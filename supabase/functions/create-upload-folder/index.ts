@@ -135,6 +135,11 @@ async function createBucket(opts: {
   }
 }
 
+// ============ CORS غیرفعال شد ============
+// ⚠️ این تابع کامنت شده چون CDN آروان خودش CORS رو تنظیم می‌کنه
+// و فعال بودن این تابع باعث تداخل و خطای «multiple values» در مرورگر می‌شد.
+// در صورت نیاز، فقط کامنت‌ها را بردارید تا دوباره فعال شود.
+/*
 async function setBucketCors(opts: {
   accessKey: string;
   secretKey: string;
@@ -187,6 +192,7 @@ async function setBucketCors(opts: {
     return { success: false, message: `خطا: ${e}` };
   }
 }
+*/
 
 async function createCnameRecord(opts: {
   cdnApiKey: string;
@@ -206,7 +212,7 @@ async function createCnameRecord(opts: {
         host_header: "dest",
         port: -1,
       },
-      upstream_https: "https",
+      upstream_https: "auto",
       ip_filter_mode: {
         count: "single",
         geo_filter: "none",
@@ -332,7 +338,10 @@ serve(async (req) => {
       );
     }
 
-    // ---- مرحله ۲: تنظیم CORS ----
+    // ---- مرحله ۲: تنظیم CORS (غیرفعال شد) ----
+    // ⚠️ این مرحله کامنت شده چون CDN آروان خودش CORS رو تنظیم می‌کنه
+    // و فعال بودن این مرحله باعث خطای «multiple values» در مرورگر می‌شد.
+    /*
     const r2 = await setBucketCors({
       accessKey: access_key,
       secretKey: secret_key,
@@ -349,6 +358,7 @@ serve(async (req) => {
         },
       );
     }
+    */
 
     // ---- مرحله ۳: ساخت رکورد CNAME در CDN آروان ----
     const targetHost = `${bucket_name}.${bucketRegionHost}`;
