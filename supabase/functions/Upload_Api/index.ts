@@ -188,7 +188,8 @@ Deno.serve(async (req)=>{
         ACL: 'public-read'
       });
       const uploadUrl = await getSignedUrl(s3, putCommand, {
-        expiresIn: expiresInSeconds
+         expiresIn: expiresInSeconds,
+         unhoistableHeaders: new Set(["x-amz-acl"])
       });
       const basePublic = (publicBaseUrl || normalized.publicEndpoint).replace(/\/+$/, '');
       return new Response(JSON.stringify({
